@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Student Location Publish System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{
+  --bg:#f1f5f9;--card:#fff;--text:#0f172a;
+  --primary:#2563eb;--secondary:#7c3aed;
+  --danger:#dc2626;--success:#16a34a;--border:#e5e7eb;
+}
+.dark{
+  --bg:#020617;--card:#020617;--text:#e5e7eb;
+  --primary:#22d3ee;--secondary:#818cf8;--border:#334155;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:var(--bg);color:var(--text)}
+header{
+  background:linear-gradient(135deg,#f97316,#ec4899);
+  color:#fff;padding:18px;text-align:center;font-size:22px;font-weight:600;
+}
+nav{display:flex;gap:10px;padding:12px;background:#020617;flex-wrap:wrap}
+nav button{background:var(--primary);border:none;color:#fff;padding:9px 18px;border-radius:999px;cursor:pointer}
+.toggle{margin-left:auto;background:#facc15;color:#000}
+.container{padding:16px;max-width:1200px;margin:auto}
+.hidden{display:none}
+.box{
+  background:var(--card);padding:18px;border-radius:16px;
+  border:1px solid var(--border);margin-bottom:16px;
+}
+.admin-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px
+}
+input,select{
+  width:100%;padding:10px;margin-top:6px;border-radius:10px;
+  border:1px solid var(--border);background:transparent;color:var(--text)
+}
+.btn{
+  margin-top:10px;width:100%;padding:10px;border:none;
+  border-radius:999px;cursor:pointer;font-weight:600
+}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-success{background:var(--success);color:#fff}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-edit{background:#eab308;color:#000}
+.list-item{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:8px 0;border-bottom:1px dashed var(--border);gap:6px
+}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid var(--border);padding:10px;text-align:center}
+th{background:var(--secondary);color:#fff}
+</style>
+</head>
+
+<body>
+
+<header>Student Location Publish System</header>
+
+<nav>
+  <button onclick="showHome()">Publish</button>
+  <button onclick="showStudent()">Student View</button>
+  <button onclick="showLogin()">Admin</button>
+  <button class="toggle" onclick="toggleMode()">🌙 / ☀️</button>
+</nav>
+
+<div class="container">
+
+<!-- HOME -->
+<div id="home">
+  <h2>Published Data</h2>
+  <div id="homeView"></div>
+</div>
+
+<!-- STUDENT -->
+<div id="studentPage" class="hidden">
+  <h2>Student Details</h2>
+  <select id="studentFilter" onchange="loadStudentData()"></select>
+  <div id="studentData"></div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginPage" class="hidden box">
+  <h3>Admin Login</h3>
+  <input id="user" placeholder="Username">
+  <input id="pass" type="password" placeholder="Password">
+  <button class="btn btn-primary" onclick="login()">Login</button>
+</div>
+
+<!-- ADMIN -->
+<div id="adminPage" class="hidden">
+
+  <div class="box">
+    <h2>Admin Panel</h2>
+    <label>Date</label>
+    <input type="date" id="date">
+  </div>
+
+  <div class="admin-grid">
+
+    <div class="box">
+      <h3>Students</h3>
+      <input id="studentInput" placeholder="Student Name">
+      <button class="btn btn-primary" onclick="addStudent()">Add</button>
+      <div id="studentList"></div>
+    </div>
+
+    <div class="box">
+      <h3>Locations</h3>
+      <input id="locationInput" placeholder="Location Name">
+      <button class="btn btn-primary" onclick="addLocation()">Add</button>
+      <div id="locationList"></div>
+    </div>
+
+    <div class="box">
+      <h3>Allocate / Publish</h3>
+      <select id="studentSelect"></select>
+      <select id="locationSelect"></select>
+      <button class="btn btn-success" onclick="publish()">Publish</button>
+    </div>
+
+  </div>
+
+  <div class="box">
+    <h3>Published (Admin Dashboard)</h3>
+    <div id="adminPublished"></div>
+  </div>
+
+</div>
+</div>
+
+<script>
+const ADMIN_USER="student", ADMIN_PASS="1234";
+let students=JSON.parse(localStorage.getItem("students"))||[];
+let locations=JSON.parse(localStorage.getItem("locations"))||[];
+let published=JSON.parse(localStorage.getItem("published"))||[];
+let editIndex=null;
+
+function save(){
+  localStorage.setItem("students",JSON.stringify(students));
+  localStorage.setItem("locations",JSON.stringify(locations));
+  localStorage.setItem("published",JSON.stringify(published));
+}
+
+function removeExpired(){
+  const today=new Date().toISOString().split("T")[0];
+  published=published.filter(p=>p.date>=today);
+  save();
+}
+
+function hideAll(){
+  home.classList.add("hidden");
+  studentPage.classList.add("hidden");
+  loginPage.classList.add("hidden");
+  adminPage.classList.add("hidden");
+}
+function showHome(){hideAll();removeExpired();home.classList.remove("hidden");loadHome();}
+function showStudent(){hideAll();removeExpired();studentPage.classList.remove("hidden");loadStudentFilter();}
+function showLogin(){hideAll();loginPage.classList.remove("hidden");}
+
+function login(){
+  if(user.value===ADMIN_USER && pass.value===ADMIN_PASS){
+    hideAll();adminPage.classList.remove("hidden");loadAdmin();
+  }else alert("Invalid login");
+}
+
+function addStudent(){if(studentInput.value){students.push(studentInput.value);studentInput.value="";save();loadAdmin();}}
+function addLocation(){if(locationInput.value){locations.push(locationInput.value);locationInput.value="";save();loadAdmin();}}
+
+function publish(){
+  if(!date.value)return alert("Select date");
+  const data={date:date.value,student:studentSelect.value,location:locationSelect.value};
+  editIndex===null ? published.push(data) : published[editIndex]=data;
+  editIndex=null; save(); loadAdmin(); loadHome();
+}
+
+function editPublish(i){
+  const p=published[i];
+  date.value=p.date; studentSelect.value=p.student; locationSelect.value=p.location;
+  editIndex=i;
+}
+
+function deletePublish(i){
+  if(confirm("Delete published data?")){
+    published.splice(i,1); save(); loadAdmin(); loadHome();
+  }
+}
+
+function loadHome(){
+  homeView.innerHTML="";
+  let g={};
+  published.forEach(p=>(g[p.date]=g[p.date]||[]).push(p));
+  Object.keys(g).sort().forEach(d=>{
+    let h=`<div class="box"><h3>${d}</h3><table>
+    <tr><th>Student</th><th>Location</th></tr>`;
+    g[d].forEach(r=>h+=`<tr><td>${r.student}</td><td>${r.location}</td></tr>`);
+    homeView.innerHTML+=h+`</table></div>`;
+  });
+}
+
+function loadStudentFilter(){
+  studentFilter.innerHTML="<option>Select Student</option>";
+  students.forEach(s=>studentFilter.innerHTML+=`<option>${s}</option>`);
+}
+function loadStudentData(){
+  studentData.innerHTML="";
+  published.filter(p=>p.student===studentFilter.value)
+  .forEach(p=>studentData.innerHTML+=`<div class="box">${p.date}<br>${p.location}</div>`);
+}
+
+function loadAdmin(){
+  studentSelect.innerHTML=students.map(s=>`<option>${s}</option>`).join("");
+  locationSelect.innerHTML=locations.map(l=>`<option>${l}</option>`).join("");
+
+  studentList.innerHTML=students.map((s,i)=>`
+    <div class="list-item">${s}
+    <button class="btn btn-danger" onclick="students.splice(${i},1);save();loadAdmin()">X</button></div>`).join("");
+
+  locationList.innerHTML=locations.map((l,i)=>`
+    <div class="list-item">${l}
+    <button class="btn btn-danger" onclick="locations.splice(${i},1);save();loadAdmin()">X</button></div>`).join("");
+
+  adminPublished.innerHTML=published.map((p,i)=>`
+    <div class="list-item">
+      ${p.date} | ${p.student} | ${p.location}
+      <div>
+        <button class="btn btn-edit" onclick="editPublish(${i})">Edit</button>
+        <button class="btn btn-danger" onclick="deletePublish(${i})">Delete</button>
+      </div>
+    </div>`).join("");
+}
+
+function toggleMode(){document.body.classList.toggle("dark");}
+removeExpired();
+showHome();
+</script>
+
+</body>
+</html>
